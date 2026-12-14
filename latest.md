@@ -1,5 +1,5 @@
-# E2E 1dbc9f9 (2026-12-14T01:24:40Z)
-run: https://github.com/AniAIApps/augur/actions/runs/49189641738
+# E2E 8dfb7ab (2026-12-14T01:25:36Z)
+run: https://github.com/AniAIApps/augur/actions/runs/49189672274
 e2e: success
 loop-control: success
 
@@ -10,12 +10,12 @@ loop-control: success
 ✓ list_datasources (0ms, 161 chars)
 → query_loki {"datasource_uid":"loki","expr":"{service=\"payment-service\"} |= \"error\"","limit":20}
 → search_traces {"datasource_uid":"tempo","traceql":"{ status = error }","limit":5}
-✓ query_prometheus (43ms, 1365 chars)
-✓ search_traces (50ms, 702 chars)
-✓ query_loki (58ms, 985 chars)
-✓ query_loki (63ms, 933 chars)
-✓ draft_dashboard (54ms, 595 chars)
-✓ headless run exits 0 (got 0, 0.3s)
+✓ query_prometheus (22ms, 1365 chars)
+✓ search_traces (29ms, 702 chars)
+✓ query_loki (30ms, 985 chars)
+✓ query_loki (34ms, 933 chars)
+✓ draft_dashboard (23ms, 595 chars)
+✓ headless run exits 0 (got 0, 0.2s)
 ✓ model requests well-formed
 ✓ run reached the final answer
 ✓ tool calls recorded in ATIF trajectory (6)
@@ -31,7 +31,7 @@ loop-control: success
 ✓ Loki metric query returned level series
 ✓ Loki log query returned error lines
 ✓ Tempo search returned trace ids
-✓ dashboard proposal applied ([{"kind":"dashboard","message":"Saved dashboard \"Augur e2e: service overview\"","url":"/d/cl-srsnngqjoxy/augur-e2e3a-service-overview"}])
+✓ dashboard proposal applied ([{"kind":"dashboard","message":"Saved dashboard \"Augur e2e: service overview\"","url":"/d/cl-cqxon9aahok/augur-e2e3a-service-overview"}])
 ✓ evidence ledger has ≥3 entries (6)
 ✓ ledger written with data digests (6 entries)
 ✓ evidence verification reproduces every query (prometheus, tempo, loki): {"identical":6,"changed":0,"unavailable":0,"inconclusive":0}
@@ -42,12 +42,12 @@ All checks passed
 ✓ list_datasources (0ms, 161 chars)
 → query_loki {"datasource_uid":"loki","expr":"{service=\"payment-service\"} |= \"error\"","limit":20}
 → search_traces {"datasource_uid":"tempo","traceql":"{ status = error }","limit":5}
-✓ query_prometheus (26ms, 1365 chars)
-✓ search_traces (25ms, 702 chars)
-✓ query_loki (39ms, 933 chars)
-✓ query_loki (51ms, 985 chars)
-✓ draft_dashboard (33ms, 595 chars)
-✓ headless run exits 0 (got 0, 0.3s)
+✓ query_prometheus (14ms, 1365 chars)
+✓ query_loki (21ms, 933 chars)
+✓ search_traces (20ms, 702 chars)
+✓ query_loki (24ms, 985 chars)
+✓ draft_dashboard (18ms, 595 chars)
+✓ headless run exits 0 (got 0, 0.2s)
 ✓ model requests well-formed
 ✓ run reached the final answer
 ✓ tool calls recorded in ATIF trajectory (6)
@@ -63,10 +63,10 @@ All checks passed
 ✓ Loki metric query returned level series
 ✓ Loki log query returned error lines
 ✓ Tempo search returned trace ids
-✓ dashboard proposal applied ([{"kind":"dashboard","message":"Saved dashboard \"Augur e2e: service overview\"","url":"/d/cl-r3ihvfq581e/augur-e2e3a-service-overview"}])
+✓ dashboard proposal applied ([{"kind":"dashboard","message":"Saved dashboard \"Augur e2e: service overview\"","url":"/d/cl-1n7llqnz8tb/augur-e2e3a-service-overview"}])
 ✓ evidence ledger has ≥3 entries (6)
 ✓ ledger written with data digests (6 entries)
-✓ evidence verification reproduces every query (prometheus, tempo, loki): {"identical":6,"changed":0,"unavailable":0,"inconclusive":0}
+✓ evidence verification reproduces every query (prometheus, loki, tempo): {"identical":6,"changed":0,"unavailable":0,"inconclusive":0}
 ✓ dashboard exists in Grafana
 ✓ dashboard panels have datasources and targets
 ✓ Loki deployment annotation saved
@@ -95,7 +95,7 @@ All checks passed
 ✓ [run 3/5] no tool or gateway errors shown
 ✓ [run 3/5] transcript scrolls in its own pane, composer visible ({"overflow":"auto","scrolls":true,"composerVisible":true})
 ✓ [run 3/5] dashboard draft card shown (not applied without a click)
-✓ [run 3/5] draft preview renders both panels ({"cells":2,"alerts":0,"canvases":0})
+✓ [run 3/5] draft preview renders both panels ({"cells":2,"alerts":0,"canvases":1})
 ✓ [run 3/5] draft preview panels render without errors
 ✓ [run 3/5] no page errors
 ✓ [run 4/5] Augur app page renders with the composer
