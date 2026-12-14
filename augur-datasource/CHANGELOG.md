@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Default model by pattern.** `defaultModel` accepts a name, a glob or a comma-separated list (`Auto-*, claude-sonnet-*, claude-*`), resolved per user against the models their credentials can list: first matching entry wins, case-insensitive, highest version within a glob. `/config`, `/models`, requests without a model and the allowed-model check all use the resolved name. The shipped default is now `Auto-*, claude-sonnet-*, claude-*` (falls back to `claude-sonnet-5-5` without a model list), so per-team LiteLLM auto routers and account-suffixed model names are picked up without a hardcoded value.
+
 ## 1.9.0
 
 - **Upstream responses are checked before they reach the app.** For the Claude Messages format, a 2xx response must be a model response: an HTML page (a TLS-inspecting proxy or sign-in wall), an error object returned with HTTP 200 (some gateways do this for spent budgets) or a body without `content` becomes a `502` with the reason and a short excerpt, instead of an empty answer. Non-JSON error bodies are wrapped into the usual error shape, and failed calls are logged with their status.
