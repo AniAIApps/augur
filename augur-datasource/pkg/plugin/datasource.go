@@ -268,8 +268,10 @@ func (d *Datasource) handleMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	model := d.settings.DefaultModel
-	if in.Model != "" {
+	var model string
+	if in.Model == "" {
+		model = d.availableModels(r.Context(), r.Header).defaultModel
+	} else {
 		if !d.modelAllowed(r.Context(), r.Header, in.Model) {
 			writeError(w, http.StatusBadRequest, fmt.Sprintf("model %q is not allowed by this datasource", in.Model))
 			return
@@ -456,7 +458,7 @@ func (d *Datasource) handleConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_ = json.NewEncoder(w).Encode(publicConfig{
-		DefaultModel: d.settings.DefaultModel,
+		DefaultModel: listing.defaultModel,
 		Models:       ids,
 		ModelNames:   labels,
 		ModelSource:  listing.source,

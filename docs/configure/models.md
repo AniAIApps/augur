@@ -12,6 +12,23 @@ With OpenAI-compatible, the backend translates messages, tool calls, tool result
 !!! tip "Model choice matters"
     Chat and dashboard building work with most capable models. Investigations make many tool calls in a row and depend heavily on tool-use reliability; smaller or open-weight models will run but give weaker results.
 
+## Default model by pattern
+
+When model names differ per user or team (for example a LiteLLM auto router per team, `Auto-<team>-<account>`, or `claude-<model>-<account>`), set `defaultModel` to patterns instead of a fixed name:
+
+```yaml
+jsonData:
+  defaultModel: 'Auto-*, claude-sonnet-*, claude-*'
+```
+
+- Entries are tried in order against the models the endpoint lists **for that user's credentials**; the first entry that matches picks the default, and the chat's model picker starts on it.
+- Globs use `*`, `?` and `[...]` (`*` does not cross `/`) and ignore case. When several models match one entry, the highest version wins (`claude-sonnet-10-x` over `claude-sonnet-4-5-x`).
+- If nothing matches, the first listed model is used and the config editor shows a warning. A plain name that isn't listed is still used, as before (it may be an alias the endpoint doesn't list).
+- Without a model list (discovery off or failing), the first plain name in `defaultModel`, then in `allowedModels`, is used, else `claude-sonnet-5-5`.
+- If you also set `allowedModels`, it must let the default through (e.g. `['Auto-*', 'claude-*']`).
+
+This is also the shipped default, so with discovery on and no `defaultModel` set, a user with an `Auto-*` router gets it preselected.
+
 ## Recipes
 
 === "LiteLLM"
@@ -23,8 +40,8 @@ With OpenAI-compatible, the backend translates messages, tool calls, tool result
     jsonData:
       authMethod: apiKey
       apiKeyHeader: authorization
-      defaultModel: claude-sonnet-5-5      # names as your proxy exposes them
-      allowedModels: ['claude-*']
+      defaultModel: 'Auto-*, claude-sonnet-*'   # names or patterns, see below
+      allowedModels: ['Auto-*', 'claude-*']
     secureJsonData:
       apiKey: sk-litellm-virtual-key
     ```

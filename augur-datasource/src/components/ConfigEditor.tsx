@@ -161,11 +161,14 @@ export function ConfigEditor(props: Props) {
         >
           <Switch value={jsonData.modelDiscovery !== 'off'} onChange={(e) => setJson({ modelDiscovery: e.currentTarget.checked ? undefined : 'off' })} />
         </Field>
-        <Field label="Default model" description="Model name as your endpoint knows it (LiteLLM model alias or Anthropic model ID)">
+        <Field
+          label="Default model"
+          description="Model name, glob or comma-separated list, tried in order against each user's models (case-insensitive), e.g. Auto-*, claude-sonnet-*. Empty: Auto-*, claude-sonnet-*, claude-*"
+        >
           <Input
             width={40}
             value={jsonData.defaultModel ?? ''}
-            placeholder="claude-sonnet-5-5"
+            placeholder="Auto-*, claude-sonnet-*, claude-*"
             onChange={(e: ChangeEvent<HTMLInputElement>) => setJson({ defaultModel: e.target.value || undefined })}
           />
         </Field>

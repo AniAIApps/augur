@@ -142,3 +142,44 @@ func TestDefaultModelMissingFromListIsKeptWithWarning(t *testing.T) {
 		t.Fatalf("config = %+v", c)
 	}
 }
+
+func TestDefaultModelPatternPicksPerCallerModel(t *testing.T) {
+	srv, _ := modelsUpstream(t, false, map[string][]string{
+		"Bearer alice": {"claude-opus-5-5-acct1", "Auto-teamA-acct1", "claude-sonnet-4-5-acct1"},
+		"Bearer bob":   {"claude-sonnet-4-5-acct2", "claude-sonnet-10-acct2", "claude-haiku-5-5-acct2"},
+		"Bearer carol": {"gpt-x"},
+	})
+	ds := newDS(t, srv.URL, `{"authMethod":"oauth","oauthPassThru":true,"defaultModel":"auto-*, claude-sonnet-*"}`, nil)
+	for _, tc := range []struct{ token, want, warn string }{
+		{"Bearer alice", "Auto-teamA-acct1", ""},      // glob ignores case
+		{"Bearer bob", "claude-sonnet-10-acct2", ""},  // next entry, highest version wins
+		{"Bearer carol", "gpt-x", "No model matches"}, // nothing matches: first listed, with a warning
+	} {
+		c := getConfig(t, ds, map[string][]string{"Authorization": {tc.token}})
+		if c.DefaultModel != tc.want || c.Models[0] != tc.want || !strings.Contains(c.ModelWarning, tc.warn) || (tc.warn == "" && c.ModelWarning != "") {
+			t.Fatalf("%s: config = %+v", tc.token, c)
+		}
+	}
+	// A message without a model uses the caller's resolved default.
+	if s := callMessages(t, ds, `{"messages":[{"role":"user","content":"x"}]}`, map[string][]string{"Authorization": {"Bearer alice"}}, nil); s.status != 200 {
+		t.Fatalf("message with resolved default: %d %s", s.status, s.body)
+	}
+}
+
+func TestDefaultModelPatternWithoutDiscoveryUsesPlainName(t *testing.T) {
+	srv, _ := modelsUpstream(t, false, map[string][]string{"": {"x"}})
+	ds := newDS(t, srv.URL, `{"authMethod":"apiKey","modelDiscovery":"off","defaultModel":"Auto-*","allowedModels":["claude-*","team-sonnet"]}`, map[string]string{"apiKey": "k"})
+	if c := getConfig(t, ds, nil); c.DefaultModel != "team-sonnet" {
+		t.Fatalf("config = %+v", c)
+	}
+	ds = newDS(t, srv.URL, `{"authMethod":"apiKey","modelDiscovery":"off"}`, map[string]string{"apiKey": "k"})
+	if c := getConfig(t, ds, nil); c.DefaultModel != "claude-sonnet-5-5" {
+		t.Fatalf("shipped default without discovery = %+v", c)
+	}
+}
+
+func TestNaturalLess(t *testing.T) {
+	if !naturalLess("claude-sonnet-4-5", "claude-sonnet-10") || naturalLess("b", "a") || !naturalLess("a-1", "a-1-x") {
+		t.Fatal("naturalLess order")
+	}
+}

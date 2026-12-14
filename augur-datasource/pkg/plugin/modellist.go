@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 
@@ -37,11 +38,12 @@ type modelInfo struct {
 }
 
 type modelListing struct {
-	models  []modelInfo // after filtering, default first
-	source  string      // "endpoint" or "config"
-	warning string
-	at      time.Time
-	ttl     time.Duration
+	models       []modelInfo // after filtering, default first
+	defaultModel string      // DefaultModel resolved for this caller
+	source       string      // "endpoint" or "config"
+	warning      string
+	at           time.Time
+	ttl          time.Duration
 }
 
 type modelCache struct {
@@ -67,7 +69,7 @@ func (d *Datasource) configuredListing(warning string) *modelListing {
 	for _, m := range d.settings.Models() {
 		out = append(out, modelInfo{ID: m})
 	}
-	return &modelListing{models: out, source: "config", warning: warning}
+	return &modelListing{models: out, defaultModel: d.settings.StaticDefault(), source: "config", warning: warning}
 }
 
 // availableModels returns the models this caller may use (default first). Cached per identity.
@@ -114,27 +116,77 @@ func (d *Datasource) discoverModels(ctx context.Context, incoming http.Header) *
 	}
 	out := []modelInfo{}
 	seen := map[string]bool{}
-	var hasDefault bool
 	for _, m := range ids {
 		if seen[m.ID] || nonChatModel.MatchString(m.ID) || !d.settings.MatchesAllowed(m.ID) {
 			continue
 		}
 		seen[m.ID] = true
-		if m.ID == d.settings.DefaultModel {
-			hasDefault = true
-			out = append([]modelInfo{m}, out...)
-			continue
-		}
 		out = append(out, m)
 	}
+	patterns := d.settings.DefaultPatterns()
 	warning := ""
-	if !hasDefault {
+	def, idx := pickDefault(patterns, out)
+	switch {
+	case idx >= 0:
+		out = append([]modelInfo{out[idx]}, append(out[:idx:idx], out[idx+1:]...)...)
+	case hasPlainName(patterns) || len(out) == 0:
 		// The default stays usable (it may be an alias the endpoint does not list), but say so.
-		out = append([]modelInfo{{ID: d.settings.DefaultModel}}, out...)
-		warning = fmt.Sprintf("The default model %q is not in the endpoint's model list.", d.settings.DefaultModel)
+		def = d.settings.StaticDefault()
+		out = append([]modelInfo{{ID: def}}, out...)
+		warning = fmt.Sprintf("The default model %q is not in the endpoint's model list.", def)
+	default:
+		def = out[0].ID
+		warning = fmt.Sprintf("No model matches the default %q; using %q.", d.settings.DefaultModel, def)
 	}
-	return &modelListing{models: out, source: "endpoint", warning: warning, at: time.Now(), ttl: modelListTTL}
+	return &modelListing{models: out, defaultModel: def, source: "endpoint", warning: warning, at: time.Now(), ttl: modelListTTL}
 }
+
+// pickDefault returns the model the first matching DefaultModel entry selects, and its index in
+// ms (-1 if none matches). Among several matches of one glob the highest version wins.
+func pickDefault(patterns []string, ms []modelInfo) (string, int) {
+	for _, p := range patterns {
+		best := -1
+		for i, m := range ms {
+			if models.MatchesDefaultPattern(p, m.ID) && (best < 0 || naturalLess(ms[best].ID, m.ID)) {
+				best = i
+			}
+		}
+		if best >= 0 {
+			return ms[best].ID, best
+		}
+	}
+	return "", -1
+}
+
+func hasPlainName(patterns []string) bool {
+	for _, p := range patterns {
+		if !models.IsGlob(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// naturalLess compares ids with digit runs as numbers, so claude-sonnet-10 sorts after -9.
+func naturalLess(a, b string) bool {
+	ca, cb := chunks(a), chunks(b)
+	for i := 0; i < len(ca) && i < len(cb); i++ {
+		if ca[i] == cb[i] {
+			continue
+		}
+		na, ea := strconv.Atoi(ca[i])
+		nb, eb := strconv.Atoi(cb[i])
+		if ea == nil && eb == nil && na != nb {
+			return na < nb
+		}
+		return ca[i] < cb[i]
+	}
+	return len(ca) < len(cb)
+}
+
+var digitRun = regexp.MustCompile(`\d+|\D+`)
+
+func chunks(s string) []string { return digitRun.FindAllString(s, -1) }
 
 // fetchModelIDs reads every page of the endpoint's model list. It accepts the Anthropic shape
 // ({data:[{id,display_name}], has_more, last_id}) and the OpenAI/LiteLLM shape ({data:[{id}]}).
@@ -192,10 +244,10 @@ func (d *Datasource) fetchModelIDs(ctx context.Context, incoming http.Header) ([
 
 // modelAllowed checks a requested model against what this caller is offered.
 func (d *Datasource) modelAllowed(ctx context.Context, incoming http.Header, model string) bool {
-	if model == d.settings.DefaultModel {
+	l := d.availableModels(ctx, incoming)
+	if model == l.defaultModel {
 		return true
 	}
-	l := d.availableModels(ctx, incoming)
 	if l.source == "config" && d.settings.IsModelAllowed(model) { // names and patterns from the config
 		return true
 	}
@@ -221,7 +273,7 @@ func (d *Datasource) handleModels(w http.ResponseWriter, r *http.Request) {
 	l := d.availableModels(r.Context(), r.Header)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"defaultModel": d.settings.DefaultModel,
+		"defaultModel": l.defaultModel,
 		"models":       l.models,
 		"source":       l.source,
 		"warning":      l.warning,

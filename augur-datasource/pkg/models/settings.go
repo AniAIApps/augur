@@ -42,9 +42,13 @@ const (
 	ModelDiscoveryEndpoint  = "endpoint"
 	ModelDiscoveryOff       = "off"
 	DefaultAnthropicVersion = "2023-06-01"
-	DefaultModel            = "claude-sonnet-5-5"
-	DefaultMaxTokens        = 8192
-	DefaultTimeoutSeconds   = 300
+	// DefaultModel is tried in order against each caller's discovered models: a LiteLLM auto
+	// router (e.g. Auto-<team>-<account>) first, then a Sonnet, then any Claude model.
+	DefaultModel = "Auto-*, claude-sonnet-*, claude-*"
+	// FallbackModel is used when DefaultModel holds only patterns and no model list is available.
+	FallbackModel         = "claude-sonnet-5-5"
+	DefaultMaxTokens      = 8192
+	DefaultTimeoutSeconds = 300
 )
 
 // PluginSettings is the non-secret configuration stored in jsonData.
@@ -62,7 +66,10 @@ type PluginSettings struct {
 	MessagesPath     string `json:"messagesPath"`
 	ModelsPath       string `json:"modelsPath"`
 	AnthropicVersion string `json:"anthropicVersion"`
-	DefaultModel     string `json:"defaultModel"`
+	// DefaultModel: a model name, a glob (e.g. "Auto-*") or a comma-separated list of both,
+	// tried in order against the caller's discovered models. Matching ignores case; when several
+	// models match one entry the highest version wins. See DefaultPatterns and StaticDefault.
+	DefaultModel string `json:"defaultModel"`
 	// AllowedModels: model names or globs (path.Match, e.g. "claude-*"). With discovery on they
 	// filter the endpoint's list; with discovery off they are the list.
 	AllowedModels []string `json:"allowedModels"`
@@ -303,12 +310,47 @@ func (s *PluginSettings) Validate() error {
 // IsGlob reports whether an AllowedModels entry is a pattern rather than a model name.
 func IsGlob(p string) bool { return strings.ContainsAny(p, "*?[") }
 
+// DefaultPatterns splits DefaultModel into its names and globs, in order.
+func (s *PluginSettings) DefaultPatterns() []string {
+	out := []string{}
+	for _, p := range strings.Split(s.DefaultModel, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// StaticDefault is the default model when no model list is available: the first plain name in
+// DefaultModel, else the first plain name in AllowedModels, else FallbackModel.
+func (s *PluginSettings) StaticDefault() string {
+	for _, list := range [][]string{s.DefaultPatterns(), s.AllowedModels} {
+		for _, m := range list {
+			if !IsGlob(m) {
+				return m
+			}
+		}
+	}
+	return FallbackModel
+}
+
+// MatchesDefaultPattern reports whether model m matches DefaultModel entry p, ignoring case.
+func MatchesDefaultPattern(p, m string) bool {
+	p, m = strings.ToLower(p), strings.ToLower(m)
+	if p == m {
+		return true
+	}
+	ok, _ := path.Match(p, m)
+	return ok && IsGlob(p)
+}
+
 // Models returns the configured models (default first, patterns skipped): the list offered when
 // discovery is off or the endpoint cannot list models.
 func (s *PluginSettings) Models() []string {
-	out := []string{s.DefaultModel}
+	def := s.StaticDefault()
+	out := []string{def}
 	for _, m := range s.AllowedModels {
-		if m != s.DefaultModel && !IsGlob(m) {
+		if m != def && !IsGlob(m) {
 			out = append(out, m)
 		}
 	}
@@ -334,5 +376,5 @@ func (s *PluginSettings) MatchesAllowed(m string) bool {
 
 // IsModelAllowed reports whether a model is allowed by configuration alone (discovery off).
 func (s *PluginSettings) IsModelAllowed(m string) bool {
-	return m == s.DefaultModel || (len(s.AllowedModels) > 0 && s.MatchesAllowed(m))
+	return m == s.StaticDefault() || (len(s.AllowedModels) > 0 && s.MatchesAllowed(m))
 }

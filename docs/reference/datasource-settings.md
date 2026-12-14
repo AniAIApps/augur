@@ -14,7 +14,7 @@ All fields of the `augur-claude-datasource` datasource, for provisioning.
 | `oauthPassThru` | bool | `false` | Must be `true` with `authMethod: oauth` |
 | `oauthTokenType` | `access` \| `id` | `access` | Which OAuth token to forward |
 | `anthropicVersion` | string | `2023-06-01` | `anthropic-version` header (Messages format) |
-| `defaultModel` | string | `claude-sonnet-5-5` | Model for new conversations |
+| `defaultModel` | string | `Auto-*, claude-sonnet-*, claude-*` | Model for new conversations: a name, a glob, or a comma-separated list tried in order against each user's discovered models (case-insensitive; highest version wins within a glob). See [Models](../configure/models.md#default-model-by-pattern). |
 | `modelDiscovery` | `endpoint` \| `off` | `endpoint` | Offer the models the endpoint lists for the caller's credentials |
 | `modelsPath` | string | `/v1/models` | Models API path for discovery |
 | `allowedModels` | string[] | none | Names or globs. Filter for discovery, or the list when discovery is off. Enforced server-side. |
