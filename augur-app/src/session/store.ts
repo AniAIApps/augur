@@ -61,6 +61,8 @@ export interface StoreState {
   /** The open conversation has a run in progress (in this tab). */
   running: boolean;
   status: string;
+  /** The answer the model is writing right now in the open conversation (streamed; not saved). */
+  draft: string;
   usage: Required<Usage>;
   /** Every run in progress in this tab, by conversation id (they continue while you switch). */
   runs: Record<string, RunSummary>;
@@ -74,6 +76,8 @@ interface RunCtx {
   approvals: Map<string, (ok: boolean) => void>;
   hypotheses: Hypothesis[];
   status: string;
+  /** Streamed answer in progress (shown until the complete answer replaces it). */
+  draft: string;
   usage: Required<Usage>;
   /** Cross-tab run lock, held for the whole run. */
   lock?: RunLock;
@@ -228,6 +232,7 @@ class AugurStore {
       history: loadHistory(),
       running: false,
       status: '',
+      draft: '',
       usage: session.usage ?? ZERO_USAGE,
       runs: {},
     };
@@ -513,11 +518,24 @@ class AugurStore {
   private eventsFor(run: RunCtx) {
     const id = run.sessionId;
     const isOpen = () => this.state.session.id === id;
+    const setDraft = (text: string) => {
+      if (run.draft === text) {
+        return;
+      }
+      run.draft = text;
+      if (isOpen()) {
+        this.set({ draft: text });
+      }
+    };
     return (e: AgentEvent) => {
       switch (e.kind) {
         case 'assistant_text':
           run.answered = true;
+          setDraft('');
           this.pushItemTo(id, { kind: 'assistant', text: e.text });
+          break;
+        case 'assistant_delta':
+          setDraft(e.text);
           break;
         case 'tool_start':
           this.pushItemTo(id, { kind: 'tool', id: e.id, name: e.name, label: e.agent ? `[${e.agent}] ${e.label}` : e.label, input: e.input, status: 'running', agent: e.agent });
@@ -551,10 +569,12 @@ class AugurStore {
           break;
         case 'error':
           run.failed = true;
+          setDraft('');
           this.pushItemTo(id, { kind: 'error', text: e.text });
           break;
         case 'done':
           run.status = '';
+          setDraft('');
           if (isOpen()) {
             this.set({ status: '' });
           }
@@ -685,6 +705,7 @@ class AugurStore {
       approvals: new Map(),
       hypotheses: start.hypotheses,
       status: '',
+      draft: '',
       usage: start.usage ?? ZERO_USAGE,
       answered: false,
       failed: false,
@@ -721,7 +742,12 @@ class AugurStore {
       const range = mode === 'investigate' && inv && !inv.completedAt && now - inv.startedAt < 60_000 ? inv.range : { from: now - (RANGE_MS[run.session.rangeKey] ?? 36e5), to: now };
       const datasources = listDataSources();
       const user = config.bootData?.user;
-      const call = datasourceModelCaller(dsUid, (attempt, reason) => onEvent({ kind: 'status', text: `Gateway unavailable (${reason}); retrying (${attempt}/4)…` }));
+      const call = datasourceModelCaller(
+        dsUid,
+        (attempt, reason) => onEvent({ kind: 'status', text: `Gateway unavailable (${reason}); retrying (${attempt}/4)…` }),
+        undefined,
+        { stream: !!dsConfig?.streaming }
+      );
       const subAgents = mode === 'investigate' && settings.enableSubAgents !== false;
       const skills = settings.skills ?? [];
       const promptBase = {
@@ -765,6 +791,7 @@ class AugurStore {
         maxTokens: dsConfig?.maxTokens,
         maxSteps: (mode === 'investigate' ? settings.stepBudget?.investigate : settings.stepBudget?.chat) ?? STEP_BUDGET[mode],
         onEvent,
+        streamText: true,
         // Checkpoint: the transcript is persisted after every model response and tool batch.
         onProgress: (msgs) => this.updateSessionById(id, (s) => ({ ...s, messages: [...msgs] }), true),
         beforeFinish: mode === 'investigate' ? () => conclusionGate(run.hypotheses) : undefined,
@@ -858,7 +885,7 @@ class AugurStore {
       }
       if (!this.disposed) {
         this.publishRuns();
-        this.setNow({ ...(id === this.state.session.id ? { running: false, status: '' } : {}), history: loadHistory() });
+        this.setNow({ ...(id === this.state.session.id ? { running: false, status: '', draft: '' } : {}), history: loadHistory() });
       }
     }
   }
@@ -973,7 +1000,7 @@ class AugurStore {
     const s = newSession(this.state.session.mode, this.state.session.rangeKey);
     setCurrent(undefined);
     clearInterval(this.watcher);
-    this.setNow({ session: s, running: false, status: '', usage: ZERO_USAGE, history: loadHistory(), runningElsewhere: false });
+    this.setNow({ session: s, running: false, status: '', draft: '', usage: ZERO_USAGE, history: loadHistory(), runningElsewhere: false });
   };
 
   /** Opens a conversation. If it is running (in this tab), you see it live; nothing is stopped. */
@@ -1003,6 +1030,7 @@ class AugurStore {
       session,
       running: !!run,
       status: run?.status ?? '',
+      draft: run?.draft ?? '',
       usage: run?.usage ?? session.usage ?? ZERO_USAGE,
       runningElsewhere: elsewhere,
       history: loadHistory(),

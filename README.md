@@ -395,7 +395,7 @@ To sign, add the repository secret `GRAFANA_ACCESS_POLICY_TOKEN`. For a private 
 
 **Signing:** allow the unsigned plugins with `allow_loading_unsigned_plugins`, or sign privately: `scripts/set-plugin-ids.sh <slug> && make install build`, then `npx @grafana/sign-plugin@latest --distDir dist --rootUrls https://grafana.example.com` in both plugin folders, then `make zip`. Details in [Plugin signing](https://aniaiapps.github.io/augur/getting-started/signing/).
 
-**Roadmap:** server-side runner for scheduled automations, alert-triggered and cross-device investigations; Slack; dashboard v2 schema editing; streaming responses.
+**Roadmap:** server-side runner for scheduled automations, alert-triggered and cross-device investigations; Slack; dashboard v2 schema editing.
 
 ## License
 

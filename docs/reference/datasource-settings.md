@@ -20,6 +20,7 @@ All fields of the `augur-claude-datasource` datasource, for provisioning.
 | `allowedModels` | string[] | none | Names or globs. Filter for discovery, or the list when discovery is off. Enforced server-side. |
 | `maxTokens` | int | `8192` | Cap on `max_tokens` per call |
 | `timeoutSeconds` | int | `300` | Upstream request timeout |
+| `disableStreaming` | bool | `false` | Turn off streamed answers (for gateways or proxies that mishandle server-sent events) |
 | `tlsCACertFile` | path | none | PEM bundle trusted in addition to system roots |
 | `tlsAuthWithCACert` | bool | `false` | Use `secureJsonData.tlsCACert` |
 | `tlsSkipVerify` | bool | `false` | Skip TLS verification (not recommended) |

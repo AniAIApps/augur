@@ -198,6 +198,12 @@ export function ConfigEditor(props: Props) {
             onChange={(e: ChangeEvent<HTMLInputElement>) => setJson({ timeoutSeconds: numberOrUndefined(e.target.value) })}
           />
         </Field>
+        <Field
+          label="Stream responses"
+          description="Show answers as they are written. Turn off if a gateway or proxy in front of the model endpoint mishandles streamed (server-sent event) responses."
+        >
+          <Switch value={!jsonData.disableStreaming} onChange={(e) => setJson({ disableStreaming: e.currentTarget.checked ? undefined : true })} />
+        </Field>
         <Field label="anthropic-version header" description="Default 2023-06-01">
           <Input
             width={20}

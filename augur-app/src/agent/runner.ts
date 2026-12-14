@@ -38,6 +38,8 @@ export interface RunOptions {
   afterTools?: (toolNames: string[]) => string | undefined;
   /** Returns a reason when the run's token budget is exhausted; the loop then finishes up. */
   budgetExceeded?: () => string | undefined;
+  /** Emit assistant_delta events while answers stream in (the lead agent only; sub-agents work silently). */
+  streamText?: boolean;
 }
 
 /** Consecutive pause_turn responses tolerated before the run stops. */
@@ -56,6 +58,7 @@ export async function runAgent(opts: RunOptions): Promise<Message[]> {
   // Every model response counts as a step. Headroom over maxSteps covers the forced final answer,
   // the conclusion gate and a few server-side pauses; nothing can loop past it.
   const hardCap = opts.maxSteps + 4;
+  const stream = opts.streamText ? { onText: (text: string) => onEvent({ kind: 'assistant_delta', text }) } : undefined;
 
   while (true) {
     if (ctx.signal.aborted) {
@@ -74,17 +77,19 @@ export async function runAgent(opts: RunOptions): Promise<Message[]> {
     let resp;
     try {
       try {
-        resp = await call(withChoice(buildRequest(opts.system, messages, toolSchemas, opts.model, opts.maxTokens), finalCall), ctx.signal);
+        resp = await call(withChoice(buildRequest(opts.system, messages, toolSchemas, opts.model, opts.maxTokens), finalCall), ctx.signal, stream);
       } catch (e) {
+        stream?.onText('');
         if (!isContextOverflow(e) || ctx.signal.aborted) {
           throw e;
         }
         // The gateway says the prompt is too long: compact hard and retry once.
         onEvent({ kind: 'status', text: 'Context is full; compacting older evidence and retrying…' });
         compact(messages, Math.floor(budget / 2), estimateTokens(opts.system) + estimateTokens(toolSchemas));
-        resp = await call(withChoice(buildRequest(opts.system, messages, toolSchemas, opts.model, opts.maxTokens), finalCall), ctx.signal);
+        resp = await call(withChoice(buildRequest(opts.system, messages, toolSchemas, opts.model, opts.maxTokens), finalCall), ctx.signal, stream);
       }
     } catch (e) {
+      stream?.onText('');
       if (ctx.signal.aborted) {
         onEvent({ kind: 'done', stopReason: 'aborted', steps });
         return messages;
@@ -99,6 +104,8 @@ export async function runAgent(opts: RunOptions): Promise<Message[]> {
     }
 
     const content = (resp.content ?? []) as ContentBlock[];
+    // The streamed draft is replaced by the final blocks below.
+    stream?.onText('');
     messages.push({ role: 'assistant', content });
     opts.onProgress?.(messages);
     for (const b of content) {

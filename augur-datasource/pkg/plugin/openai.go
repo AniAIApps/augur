@@ -152,6 +152,11 @@ func toOpenAI(in upstreamBody, maxTokensField string) (map[string]any, error) {
 	if len(in.StopSequences) > 0 {
 		out["stop"] = in.StopSequences
 	}
+	if in.Stream {
+		out["stream"] = true
+		// Without this the stream carries no token counts, and the limits could not count the call.
+		out["stream_options"] = map[string]any{"include_usage": true}
+	}
 	if u := in.Metadata["user_id"]; u != "" {
 		out["user"] = u
 	}

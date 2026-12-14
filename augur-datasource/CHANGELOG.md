@@ -2,6 +2,7 @@
 
 ## 1.9.0
 
+- **Streaming responses.** `/messages` accepts `"stream": true`: the backend asks the endpoint for server-sent events and relays the answer to the browser as newline-delimited JSON (text deltas, keep-alives, then the complete validated message, or an error). Both API formats are supported; OpenAI-compatible requests ask for `stream_options.include_usage` so limits still count tokens. Errors before streaming starts (limits, credentials, upstream error statuses) are ordinary HTTP errors as before, and an endpoint that ignores `stream` is answered with plain JSON. New setting *Stream responses* (`disableStreaming` to turn it off); `/config` reports `streaming`.
 - **Upstream responses are checked before they reach the app.** For the Claude Messages format, a 2xx response must be a model response: an HTML page (a TLS-inspecting proxy or sign-in wall), an error object returned with HTTP 200 (some gateways do this for spent budgets) or a body without `content` becomes a `502` with the reason and a short excerpt, instead of an empty answer. Non-JSON error bodies are wrapped into the usual error shape, and failed calls are logged with their status.
 - **OpenAI-compatible refusals are kept**: `message.refusal` becomes the answer text with `stop_reason: "refusal"`, instead of an empty response.
 

@@ -18,6 +18,7 @@ Add it under **Connections → Data sources → Add data source → Claude (Augu
 | **Allowed models** | Names or globs (`claude-*`). With discovery on they filter the discovered list; with it off they are the list. Requests for any other model are rejected server-side. |
 | **Max tokens** | Cap on `max_tokens` per model call. Default 8192. |
 | **Timeout** | Per request, default 300 seconds. |
+| **Stream responses** | On (default): answers appear in the chat as the model writes them. The backend asks the endpoint for server-sent events (OpenAI-compatible endpoints also get `stream_options.include_usage`, so limits still count tokens) and relays text to the browser as it arrives. Turn off if a gateway or reverse proxy mishandles streamed responses; answers then appear when complete. If a reverse proxy in front of Grafana buffers responses, answers still arrive, just all at once (the backend sends `X-Accel-Buffering: no` for nginx). |
 | **TLS** | Extra CA certificates for internal endpoints. See [TLS and internal CAs](tls.md). |
 | **Extra headers** | Static, non-secret headers sent upstream (for example LiteLLM tags). They can't override auth headers. |
 | **MCP servers** | Remote tool servers. See [MCP servers](mcp.md). |

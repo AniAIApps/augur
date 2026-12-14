@@ -134,7 +134,7 @@ export function ChatView({ s, variant, autoStart }: ChatViewProps) {
     if (el && followRef.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [session.items.length, s.status]);
+  }, [session.items.length, s.status, s.draft]);
   // Opening another conversation starts at its latest message.
   useEffect(() => {
     const el = timelineRef.current;
@@ -424,9 +424,15 @@ export function ChatView({ s, variant, autoStart }: ChatViewProps) {
                 latestDraft={latestDraft}
               />
             ))}
+            {s.running && s.draft && (
+              // The answer as it is being written; the complete answer replaces it when it arrives.
+              <div aria-busy="true" data-testid="streaming-answer">
+                <Markdown text={s.draft} className={st.assistant} />
+              </div>
+            )}
             {s.running && (
               <div className={st.status}>
-                <Spinner inline /> {s.status || 'Working…'}
+                <Spinner inline /> {s.draft ? 'Writing…' : s.status || 'Working…'}
               </div>
             )}
             <div ref={bottomRef} />

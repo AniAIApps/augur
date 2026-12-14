@@ -212,7 +212,8 @@ func isAuthHeader(k string) bool {
 
 // messagesRequest is the subset of the Messages API the browser may set.
 // Anything else (model overrides beyond the allow-list, unbounded max_tokens,
-// streaming, arbitrary fields) is dropped or clamped server-side.
+// arbitrary fields) is dropped or clamped server-side. Stream is honoured unless the
+// datasource turns streaming off (see stream.go for what the browser receives).
 type messagesRequest struct {
 	Model         string            `json:"model,omitempty"`
 	System        json.RawMessage   `json:"system,omitempty"`
@@ -223,6 +224,7 @@ type messagesRequest struct {
 	Temperature   *float64          `json:"temperature,omitempty"`
 	StopSequences []string          `json:"stop_sequences,omitempty"`
 	Thinking      json.RawMessage   `json:"thinking,omitempty"`
+	Stream        bool              `json:"stream,omitempty"`
 	Metadata      map[string]string `json:"-"`
 }
 
@@ -236,6 +238,7 @@ type upstreamBody struct {
 	Temperature   *float64          `json:"temperature,omitempty"`
 	StopSequences []string          `json:"stop_sequences,omitempty"`
 	Thinking      json.RawMessage   `json:"thinking,omitempty"`
+	Stream        bool              `json:"stream,omitempty"`
 	Metadata      map[string]string `json:"metadata,omitempty"`
 }
 
@@ -291,6 +294,7 @@ func (d *Datasource) handleMessages(w http.ResponseWriter, r *http.Request) {
 		Temperature:   in.Temperature,
 		StopSequences: in.StopSequences,
 		Thinking:      in.Thinking,
+		Stream:        in.Stream && !d.settings.DisableStreaming,
 	}
 	// Attribute usage to the Grafana user (LiteLLM and Anthropic both accept metadata.user_id).
 	if cfg := backend.PluginConfigFromContext(r.Context()); cfg.User != nil && cfg.User.Login != "" {
@@ -325,7 +329,8 @@ func (d *Datasource) handleMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	defer release()
 
-	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(d.settings.TimeoutSeconds)*time.Second)
+	timeout := time.Duration(d.settings.TimeoutSeconds) * time.Second
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	req, err := d.newUpstreamRequest(ctx, http.MethodPost, d.settings.MessagesPath, bytes.NewReader(body), r.Header)
 	if err != nil {
@@ -336,6 +341,9 @@ func (d *Datasource) handleMessages(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if out.Stream {
+		req.Header.Set("Accept", "text/event-stream")
+	}
 
 	start := time.Now()
 	resp, err := d.client.Do(req)
@@ -345,6 +353,17 @@ func (d *Datasource) handleMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
+	// A gateway that ignored "stream" (or an error status) is answered below as a plain response.
+	if out.Stream && resp.StatusCode < 300 && isEventStream(resp.Header.Get("Content-Type")) {
+		var asm streamAssembler = newAnthropicStream()
+		if d.settings.APIFormat == models.APIFormatOpenAI {
+			asm = &openAIStream{}
+		}
+		final := relayStream(ctx, w, resp.Body, asm, timeout)
+		d.logger.Debug("Model upstream call (streamed)", "model", model, "duration", time.Since(start).String())
+		d.limiter.record(user, effectiveTokens(final), time.Now())
+		return
+	}
 	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "error reading upstream response")
@@ -433,6 +452,8 @@ type publicConfig struct {
 	AuthMethod   string            `json:"authMethod"`
 	APIFormat    string            `json:"apiFormat"`
 	MCPServers   []string          `json:"mcpServers"`
+	// Streaming: /messages streams when the app asks (see stream.go).
+	Streaming bool `json:"streaming"`
 }
 
 // handleConfig exposes the non-secret settings the chat UI needs.
@@ -465,6 +486,7 @@ func (d *Datasource) handleConfig(w http.ResponseWriter, r *http.Request) {
 		AuthMethod:   d.settings.AuthMethod,
 		APIFormat:    d.settings.APIFormat,
 		MCPServers:   names,
+		Streaming:    !d.settings.DisableStreaming,
 	})
 }
 

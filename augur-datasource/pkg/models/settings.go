@@ -71,6 +71,9 @@ type PluginSettings struct {
 	ModelDiscovery string `json:"modelDiscovery"`
 	MaxTokens      int    `json:"maxTokens"`
 	TimeoutSeconds int    `json:"timeoutSeconds"`
+	// DisableStreaming turns off streamed responses (on by default) for gateways or proxies that
+	// mishandle server-sent events. The app then waits for each complete answer, as before 1.9.
+	DisableStreaming bool `json:"disableStreaming,omitempty"`
 	// TLSCACertFile: optional path to a PEM bundle (e.g. a mounted ConfigMap) trusted in addition
 	// to the system roots, for internal gateways and MCP servers. Read when the datasource loads.
 	TLSCACertFile string `json:"tlsCACertFile"`
