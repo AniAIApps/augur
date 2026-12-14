@@ -4,6 +4,7 @@
 import { GrafanaHttp } from './types';
 import { Proposal } from './proposals';
 import { saveDashboard } from './dashboard';
+import { branding } from '../branding';
 
 export interface ApplyOptions {
   /** Folder for new dashboards and alert rules (overrides the proposal's). */
@@ -48,7 +49,7 @@ export async function applyProposal(http: GrafanaHttp, p: Proposal, opts: ApplyO
             dashboard: { ...p.draft.json, id: null, uid: opts.replaceUid, version: opts.replaceVersion },
             folderUid: opts.folderUid ?? p.draft.folderUid ?? '',
             overwrite: false,
-            message: `Augur: revision ${p.draft.revision ?? ''}`.trim(),
+            message: `${branding().name}: revision ${p.draft.revision ?? ''}`.trim(),
           });
         } catch (e) {
           if ((e as { status?: number })?.status === 412) {
@@ -66,7 +67,7 @@ export async function applyProposal(http: GrafanaHttp, p: Proposal, opts: ApplyO
         dashboard: p.json,
         folderUid: p.folderUid ?? '',
         overwrite: false,
-        message: `Augur: ${(p as { summary?: string }).summary ?? p.changes.slice(0, 3).join('; ')}`.slice(0, 250),
+        message: `${branding().name}: ${(p as { summary?: string }).summary ?? p.changes.slice(0, 3).join('; ')}`.slice(0, 250),
       });
       return { message: `Applied changes to "${p.title}" (new version; restorable from version history)`, url: r.url };
     }

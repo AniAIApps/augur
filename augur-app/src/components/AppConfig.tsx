@@ -20,6 +20,7 @@ import {
 } from '@grafana/ui';
 import { AugurSettings, newId, Rule, RuleScope, saveSettings, Skill, slugify } from '../settings';
 import { grafanaHttp, listDataSources } from '../api';
+import { BrandingSettings, cleanLogoUrl, DEFAULT_ASSISTANT_NAME, resolveBranding } from '../branding';
 import { scanInfrastructure } from '../agent/memoryScan';
 import { parseSkillMarkdown } from '../skillFormat';
 
@@ -69,6 +70,13 @@ export default function AppConfig({ plugin }: Props) {
     } catch (e: any) {
       setScan(`Scan failed: ${e?.message ?? e}`);
     }
+  };
+
+  const brand = resolveBranding(settings.branding);
+  const logoInput = settings.branding?.logoUrl?.trim();
+  const patchBranding = (b: Partial<BrandingSettings>) => {
+    const next = { ...settings.branding, ...b };
+    patch({ branding: next.name || next.logoUrl ? next : undefined });
   };
 
   const setRule = (i: number, r: Partial<Rule>) => patch({ rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
@@ -207,6 +215,23 @@ export default function AppConfig({ plugin }: Props) {
 
         {tab === 'general' && (
           <FieldSet label="General">
+            <Field
+              label="Assistant name"
+              description={`Shown in the chat, the system prompt, reports and dashboard save messages. Empty = ${DEFAULT_ASSISTANT_NAME}. The Grafana menu entry, sidebar title and panel menu links keep the plugin's name.`}
+            >
+              <Input width={40} maxLength={40} placeholder={DEFAULT_ASSISTANT_NAME} value={settings.branding?.name ?? ''} onChange={(e) => patchBranding({ name: e.currentTarget.value || undefined })} />
+            </Field>
+            <Field
+              label="Logo URL"
+              description="https URL, path on this Grafana (/public/...) or data:image URI. Loaded by each user's browser, so it must be reachable from their machine (and allowed by Grafana's CSP, if enabled). Empty = the bundled logo."
+              invalid={!!logoInput && !cleanLogoUrl(logoInput)}
+              error="Use an http(s) URL, a path starting with /, or a data:image URI"
+            >
+              <Stack gap={1} alignItems="center">
+                <Input width={60} placeholder="https://example.com/logo.svg" value={settings.branding?.logoUrl ?? ''} onChange={(e) => patchBranding({ logoUrl: e.currentTarget.value || undefined })} />
+                <img src={brand.logoUrl} alt={`${brand.name} logo preview`} style={{ height: 32, width: 'auto', maxWidth: 160, objectFit: 'contain' }} />
+              </Stack>
+            </Field>
             <Field label="Folder for saved investigations" description="Folder UID; empty = Dashboards root. Folder permissions control who can read saved investigations.">
               <Input width={40} value={settings.investigationFolderUid ?? ''} onChange={(e) => patch({ investigationFolderUid: e.currentTarget.value || undefined })} />
             </Field>

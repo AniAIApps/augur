@@ -3,6 +3,7 @@
 
 import { DataSourceInfo, EvidenceRecord, Finding, GrafanaHttp, Hypothesis } from './types';
 import { iso } from './time';
+import { branding } from '../branding';
 import { VerificationResult, verificationMarkdown } from './verify';
 
 export const INVESTIGATION_TAG = 'augur-investigation';
@@ -159,7 +160,7 @@ export function buildInvestigationDashboard(rec: InvestigationRecord, datasource
   const hypMd = rec.hypotheses.length
     ? rec.hypotheses.map((h) => `- **${h.status.toUpperCase()}** (${Math.round(h.confidence * 100)}%${h.challenged ? ', challenged' : ''}) ${h.statement}${h.evidence ? ` — ${h.evidence}` : ''}`).join('\n')
     : '_No hypotheses recorded._';
-  const header = `**Question:** ${rec.question}\n\n**Window:** ${iso(rec.range.from)} → ${iso(rec.range.to)} · **By:** ${rec.user ?? 'unknown'} with Augur`;
+  const header = `**Question:** ${rec.question}\n\n**Window:** ${iso(rec.range.from)} → ${iso(rec.range.to)} · **By:** ${rec.user ?? 'unknown'} with ${branding().name}`;
   const panels: any[] = [
     { id: 1, type: 'text', title: 'Report', gridPos: { x: 0, y: 0, w: 24, h: 18 }, options: { mode: 'markdown', content: `${header}\n\n${rec.report}` } },
     { id: 2, type: 'text', title: 'Findings', gridPos: { x: 0, y: 18, w: 12, h: 10 }, options: { mode: 'markdown', content: findingsMd } },

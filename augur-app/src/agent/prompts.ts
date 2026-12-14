@@ -1,6 +1,7 @@
 import { Capabilities, capabilitiesSummary } from './capabilities';
 import { AgentMode, DataSourceInfo, TimeRangeMs, Hypothesis } from './types';
 import { iso } from './time';
+import { cleanName, DEFAULT_ASSISTANT_NAME } from '../branding';
 import { Rule, Skill } from '../settings';
 
 export interface PromptContext {
@@ -21,6 +22,8 @@ export interface PromptContext {
   timezone?: string;
   /** Installed apps, panel and datasource plugins. */
   capabilities?: Capabilities;
+  /** Assistant display name (branding). Default "Augur". */
+  assistantName?: string;
 }
 
 const LGTM_ORDER = ['prometheus', 'loki', 'tempo', 'grafana-pyroscope-datasource', 'alertmanager'];
@@ -37,7 +40,7 @@ function inventory(ds: DataSourceInfo[]): string {
   return lines.length ? lines.join('\n') : '- none visible to this user';
 }
 
-const COMMON = `You are Augur, an observability engineer embedded in Grafana. You answer questions, investigate problems and build or change dashboards and alerting using live data from the user's Grafana: metrics (Prometheus/Mimir via PromQL), logs (Loki via LogQL), traces (Tempo via TraceQL), profiles (Pyroscope), dashboards, alert rules, silences and annotations.
+const COMMON = (name: string) => `You are ${name}, an observability engineer embedded in Grafana. You answer questions, investigate problems and build or change dashboards and alerting using live data from the user's Grafana: metrics (Prometheus/Mimir via PromQL), logs (Loki via LogQL), traces (Tempo via TraceQL), profiles (Pyroscope), dashboards, alert rules, silences and annotations.
 
 Ground rules:
 - Use tools to get facts. Never invent metric names, labels, values, trace IDs or log lines. Discover names first (prometheus_metric_names, prometheus_labels, loki_labels, tempo_tag_values, infrastructure memory, or queries in existing dashboards) when unsure.
@@ -116,7 +119,7 @@ function skillsBlock(skills: Skill[] = []): string {
 
 export function buildSystemPrompt(p: PromptContext): string {
   return [
-    COMMON,
+    COMMON(cleanName(p.assistantName) ?? DEFAULT_ASSISTANT_NAME),
     p.mode === 'investigate' ? INVESTIGATE(!!p.subAgents) : CHAT,
     ACTIONS,
     rulesBlock(p.rules, p.personalRules),

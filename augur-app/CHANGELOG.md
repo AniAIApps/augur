@@ -2,6 +2,7 @@
 
 ## 1.9.0
 
+- **Your own assistant name and logo.** *General → Assistant name / Logo URL* (`jsonData.branding`, provisionable, including from environment variables via `${VAR}` in `apps.yaml`). The name is used in the chat, the system prompt, reports, saved investigations and dashboard version messages; the logo appears in the chat. The plugin's catalog entry, nav item, sidebar title and panel/Explore links follow `plugin.json`'s `name`, which Grafana reads at startup.
 - **Verify evidence** (new). Re-runs every query behind an investigation exactly as recorded (same datasource, query and absolute time range) and reports which evidence is *identical*, *changed* (late-arriving or backfilled data), *unavailable* (retention, a removed datasource, permissions) or *inconclusive* (recorded before this release), with before/after frame and row counts. Findings and hypotheses that cite changed or unavailable evidence are listed to re-examine.
   - Evidence now records a **data digest** (frames, fields, labels and values only), so replays aren't thrown off by query statistics or series order.
   - The latest verification is included in Markdown and PDF reports and in saved investigations.

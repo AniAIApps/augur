@@ -13,6 +13,8 @@
 | `enableSubAgents` | bool | `true` | Parallel specialists in investigations |
 | `historyRetentionDays` | int | none | Conversations in users' browsers not updated for this many days are deleted (pinned ones kept) |
 | `memory` | object | none | Infrastructure memory, written by **Scan now** |
+| `branding.name` | string | `Augur` | Assistant name in the chat, system prompt, reports and dashboard save messages (one line, up to 40 characters) |
+| `branding.logoUrl` | string | bundled logo | Logo in the chat: `https://…`, a path on this Grafana (`/public/…`) or a `data:image/…` URI |
 
 ## Stored in the browser
 

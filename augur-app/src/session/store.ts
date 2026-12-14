@@ -7,6 +7,7 @@
 // the last checkpoint.
 
 import { config } from '@grafana/runtime';
+import { setBranding } from '../branding';
 
 import { AgentEvent, AgentMode, ContentBlock, EvidenceRecord, Finding, Hypothesis, Message, ToolUseBlock, Usage } from '../agent/types';
 import { runAgent } from '../agent/runner';
@@ -378,6 +379,7 @@ class AugurStore {
     this.set({ claudeDs, dsUid, ready: true });
     loadSettings(grafanaHttp).then((settings) => {
       setHistoryRetentionDays(settings.historyRetentionDays);
+      setBranding(settings.branding);
       this.set({ settings, history: loadHistory() });
     });
     if (dsUid) {
@@ -504,6 +506,7 @@ class AugurStore {
   setRangeKey = (rangeKey: string) => (this.updateSession((s) => ({ ...s, rangeKey })), this.notifyNow());
   setSettings = (settings: AugurSettings) => {
     setHistoryRetentionDays(settings.historyRetentionDays);
+    setBranding(settings.branding);
     this.set({ settings, history: loadHistory() });
   };
 
@@ -738,6 +741,7 @@ class AugurStore {
         mcpServers: mcp.servers.filter((s) => s.tools?.length).map((s) => s.name),
         timezone: resolveTimezone(user?.timezone),
         capabilities,
+        assistantName: settings.branding?.name,
       };
       const system = buildSystemPrompt({ ...promptBase, mode, subAgents });
       const propose = (p: Proposal) => {
