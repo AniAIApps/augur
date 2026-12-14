@@ -47,6 +47,8 @@ export interface MessagesRequest {
   tools?: ToolSchema[];
   max_tokens?: number;
   temperature?: number;
+  /** Ask the datasource to stream the answer (set by the model caller, not the agent). */
+  stream?: boolean;
 }
 
 export interface Usage {
@@ -66,8 +68,20 @@ export interface MessagesResponse {
   usage?: Usage;
 }
 
-/** Calls the model. Implemented by the Claude datasource proxy (and by fakes in tests). */
-export type ModelCaller = (req: MessagesRequest, signal: AbortSignal) => Promise<MessagesResponse>;
+/** Receives an answer while it is being written. */
+export interface StreamHandlers {
+  /**
+   * The text of the response so far (its text blocks, joined by blank lines). Called with '' when
+   * the call starts over (a retry), so a partial answer is never left on screen.
+   */
+  onText: (text: string) => void;
+}
+
+/**
+ * Calls the model. Implemented by the Claude datasource proxy (and by fakes in tests). A caller that
+ * cannot stream ignores `stream` and resolves with the whole response, as before.
+ */
+export type ModelCaller = (req: MessagesRequest, signal: AbortSignal, stream?: StreamHandlers) => Promise<MessagesResponse>;
 
 /** Thin HTTP abstraction over Grafana's backendSrv so tools are testable. */
 export interface GrafanaHttp {
@@ -170,6 +184,8 @@ export type AgentMode = 'chat' | 'investigate';
 
 export type AgentEvent =
   | { kind: 'assistant_text'; text: string }
+  /** The lead agent's answer so far, while the model is writing it; replaced by assistant_text. */
+  | { kind: 'assistant_delta'; text: string }
   | { kind: 'tool_start'; id: string; name: string; label: string; input: Record<string, unknown>; agent?: string }
   | { kind: 'tool_end'; id: string; name: string; ok: boolean; output: string; ms: number; agent?: string }
   | { kind: 'finding'; finding: Finding }

@@ -56,12 +56,20 @@ func newDS(t *testing.T, url string, jsonData string, secure map[string]string) 
 }
 
 type sender struct {
-	status int
-	body   []byte
+	status  int
+	headers map[string][]string
+	body    []byte
+	sends   int
 }
 
+// Send records a resource response; a streamed one arrives as several sends, and only the
+// first carries the status and headers.
 func (s *sender) Send(r *backend.CallResourceResponse) error {
-	s.status = r.Status
+	if s.sends == 0 {
+		s.status = r.Status
+		s.headers = r.Headers
+	}
+	s.sends++
 	s.body = append(s.body, r.Body...)
 	return nil
 }
@@ -179,8 +187,16 @@ func TestModelAllowListAndMaxTokensClamp(t *testing.T) {
 	if c.body["model"] != "b" || c.body["max_tokens"].(float64) != 1000 {
 		t.Fatalf("body %v", c.body)
 	}
+	// The upstream answered with JSON although stream was asked for: it reaches the app as is.
+	if c.body["stream"] != true || string(s.body) != okReply {
+		t.Fatalf("stream not forwarded, or JSON fallback broken: %v %s", c.body, s.body)
+	}
+	// With streaming turned off on the datasource, stream is stripped.
+	off := newDS(t, srv.URL, `{"authMethod":"none","disableStreaming":true}`, nil)
+	c.body = nil
+	callMessages(t, off, `{"messages":[{"role":"user","content":"x"}],"stream":true}`, nil, nil)
 	if _, ok := c.body["stream"]; ok {
-		t.Fatalf("stream must be stripped")
+		t.Fatalf("stream must be stripped when streaming is off")
 	}
 }
 

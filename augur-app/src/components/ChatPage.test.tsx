@@ -11,6 +11,8 @@ let failDsQuery = false;
 let modelScript: any[] = [];
 let appSettings: any = {};
 let dashboardJson: any;
+// The model datasource reports that it streams (answers then come through window.fetch).
+let dsStreaming = false;
 
 const route = (opts: { url: string; method: string; data?: any; params?: any; headers?: any }) => {
   const { url, method, data, headers } = opts;
@@ -18,7 +20,7 @@ const route = (opts: { url: string; method: string; data?: any; params?: any; he
     posted.push({ url, data, headers });
   }
   if (url.endsWith('/resources/config')) {
-    return { defaultModel: 'claude-sonnet-5-5', models: ['claude-sonnet-5-5', 'claude-opus-5-5'], maxTokens: 8192, authMethod: 'oauth', mcpServers: ['wiki'] };
+    return { defaultModel: 'claude-sonnet-5-5', models: ['claude-sonnet-5-5', 'claude-opus-5-5'], maxTokens: 8192, authMethod: 'oauth', mcpServers: ['wiki'], streaming: dsStreaming };
   }
   if (url.endsWith('/resources/mcp/tools')) {
     return {
@@ -147,6 +149,7 @@ beforeEach(() => {
   posted.length = 0;
   modelScript = [];
   appSettings = {};
+  dsStreaming = false;
   localStorage.clear();
   sessionStorage.clear();
   resetStoreForTests();
@@ -900,4 +903,56 @@ describe('multiple conversations', () => {
     await waitFor(() => expect(rail().getAllByTestId('augur-conversation')).toHaveLength(1));
     expect(JSON.parse(localStorage.getItem('augur-assistant-app/history')!).map((x: any) => x.id)).toEqual(['b']);
   });
+});
+
+test('a streamed answer shows while it is being written, then the complete answer replaces it', async () => {
+  dsStreaming = true;
+  const enc = new TextEncoder();
+  let finish: () => void = () => undefined;
+  const finished = new Promise<void>((r) => (finish = r));
+  const chunks: Array<() => Promise<string | undefined>> = [
+    async () => JSON.stringify({ type: 'text', index: 0, text: 'Checkout errors are ' }) + '\n',
+    async () => (await finished, JSON.stringify({ type: 'text', index: 0, text: 'back to normal.' }) + '\n'),
+    async () =>
+      JSON.stringify({
+        type: 'message',
+        message: { id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: 'Checkout errors are back to normal.' }] },
+      }) + '\n',
+  ];
+  const fetchMock = jest.fn(async (url: string, init: RequestInit) => ({
+    ok: true,
+    status: 200,
+    headers: { get: (h: string) => (h.toLowerCase() === 'content-type' ? 'application/x-ndjson' : null) },
+    body: {
+      getReader: () => ({
+        read: async () => {
+          const next = chunks.shift();
+          const text = next ? await next() : undefined;
+          return text === undefined ? { done: true, value: undefined } : { done: false, value: enc.encode(text) };
+        },
+        releaseLock: () => undefined,
+      }),
+    },
+    text: async () => '',
+  }));
+  const realFetch = global.fetch;
+  global.fetch = fetchMock as unknown as typeof fetch;
+  try {
+    renderPage();
+    await waitFor(() => expect(getStore().getState().dsConfig?.streaming).toBe(true));
+    await ask('are checkout errors ok?');
+    const draft = await screen.findByTestId('streaming-answer');
+    expect(draft).toHaveTextContent('Checkout errors are');
+    expect(screen.getByText('Writing…')).toBeInTheDocument();
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/resources\/messages$/);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).stream).toBe(true);
+    // The draft is never saved as part of the conversation.
+    expect(getStore().getState().session.items.some((i) => i.kind === 'assistant')).toBe(false);
+    await act(async () => finish());
+    expect(await screen.findByText('Checkout errors are back to normal.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('streaming-answer')).not.toBeInTheDocument());
+    expect(getStore().getState().session.items.filter((i) => i.kind === 'assistant')).toEqual([{ kind: 'assistant', text: 'Checkout errors are back to normal.' }]);
+  } finally {
+    global.fetch = realFetch;
+  }
 });

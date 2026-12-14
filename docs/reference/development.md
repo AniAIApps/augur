@@ -68,4 +68,4 @@ Pushes to `main` that touch `docs/` or `mkdocs.yml` publish it to GitHub Pages.
 
 ## Roadmap
 
-Server-side runner for scheduled, alert-triggered and cross-device investigations; Slack; dashboard v2 schema editing; streaming responses.
+Server-side runner for scheduled, alert-triggered and cross-device investigations; Slack; dashboard v2 schema editing.

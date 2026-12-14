@@ -32,6 +32,8 @@ export interface ClaudeDataSourceOptions extends DataSourceJsonData {
   modelDiscovery?: 'endpoint' | 'off';
   maxTokens?: number;
   timeoutSeconds?: number;
+  /** Turns off streamed responses (on by default) for gateways or proxies that mishandle them. */
+  disableStreaming?: boolean;
   /** Per-user and per-datasource limits enforced by the backend. */
   limits?: UsageLimits;
   extraHeaders?: Record<string, string>;

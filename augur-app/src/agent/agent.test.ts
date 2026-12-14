@@ -170,6 +170,39 @@ function scriptedModel(responses: Array<Partial<MessagesResponse>>) {
 }
 
 describe('agent loop', () => {
+  it('streams the lead agent\'s answer as deltas, then replaces it with the final text', async () => {
+    const seenHandlers: boolean[] = [];
+    const call = async (_req: MessagesRequest, _signal: AbortSignal, stream?: { onText: (t: string) => void }) => {
+      seenHandlers.push(!!stream);
+      stream?.onText('All');
+      stream?.onText('All good.');
+      return { id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: 'All good.' }] } as MessagesResponse;
+    };
+    const events: AgentEvent[] = [];
+    const run = (streamText?: boolean) =>
+      runAgent({ call, tools: [], system: 's', messages: [{ role: 'user', content: 'hi' }], ctx: ctxWith(fakeHttp(() => [])), onEvent: (e) => events.push(e), maxSteps: 2, streamText });
+    await run(true);
+    const shown = events.filter((e) => e.kind === 'assistant_delta' || e.kind === 'assistant_text').map((e) => `${e.kind}:${(e as any).text}`);
+    expect(shown).toEqual(['assistant_delta:All', 'assistant_delta:All good.', 'assistant_delta:', 'assistant_text:All good.']);
+    // Without streamText (sub-agents, headless) the caller gets no handlers and nothing streams.
+    events.length = 0;
+    await run(false);
+    expect(seenHandlers).toEqual([true, false]);
+    expect(events.some((e) => e.kind === 'assistant_delta')).toBe(false);
+  });
+
+  it('clears a streamed draft when the call fails', async () => {
+    const call = async (_req: MessagesRequest, _signal: AbortSignal, stream?: { onText: (t: string) => void }) => {
+      stream?.onText('Partial');
+      throw new Error('HTTP 502: gateway down');
+    };
+    const events: AgentEvent[] = [];
+    await runAgent({ call, tools: [], system: 's', messages: [{ role: 'user', content: 'hi' }], ctx: ctxWith(fakeHttp(() => [])), onEvent: (e) => events.push(e), maxSteps: 2, streamText: true });
+    const kinds = events.map((e) => (e.kind === 'assistant_delta' ? `delta:${e.text}` : e.kind));
+    expect(kinds.indexOf('delta:')).toBeGreaterThan(kinds.indexOf('delta:Partial'));
+    expect(kinds.indexOf('delta:')).toBeLessThan(kinds.indexOf('error'));
+  });
+
   it('runs parallel tools, returns tool_results, then finishes', async () => {
     const http = fakeHttp((c) => (c.url === '/api/ds/query' ? seriesResponse([{ labels: { svc: 'a' }, values: [1] }]) : []));
     const { call, requests } = scriptedModel([
