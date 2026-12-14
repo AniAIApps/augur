@@ -5,12 +5,13 @@ import { Button, EmptyState } from '@grafana/ui';
 import { AgentMode } from '../agent/types';
 import { useAugurSession } from '../session/useAugurSession';
 import { ChatView } from './ChatView';
+import { resolveBranding, STATIC_NAME } from '../branding';
 
-export function NoDatasource() {
+export function NoDatasource({ name = STATIC_NAME }: { name?: string }) {
   return (
     <EmptyState
       variant="call-to-action"
-      message="Connect Augur to a model"
+      message={`Connect ${name} to a model`}
       button={
         <Button icon="plus" onClick={() => (window.location.href = '/connections/datasources/new')}>
           Add model datasource
@@ -39,5 +40,5 @@ export function ChatPage() {
   }, []);
   const s = useAugurSession({ variant: 'page', initialMode: (params.get('mode') as AgentMode) || undefined, initialRange: params.get('range') || undefined });
 
-  return <PluginPage>{s.claudeDs.length ? <ChatView s={s} variant="page" autoStart={autoStart} /> : <NoDatasource />}</PluginPage>;
+  return <PluginPage>{s.claudeDs.length ? <ChatView s={s} variant="page" autoStart={autoStart} /> : <NoDatasource name={resolveBranding(s.settings.branding).name} />}</PluginPage>;
 }

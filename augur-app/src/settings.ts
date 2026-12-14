@@ -1,3 +1,4 @@
+import type { BrandingSettings } from './branding';
 // Org-wide Augur settings live in the app plugin's jsonData:
 //  - readable by every signed-in user (GET /api/plugins/<id>/settings)
 //  - writable by org admins in the app's config page, or provisioned from Git via apps.yaml
@@ -42,6 +43,8 @@ export interface InfraMemory {
 }
 
 export interface AugurSettings {
+  /** Assistant display name and logo. */
+  branding?: BrandingSettings;
   rules?: Rule[];
   skills?: Skill[];
   memory?: InfraMemory;

@@ -76,6 +76,30 @@ enableSubAgents: true          # parallel specialists in investigations
 historyRetentionDays: 30       # delete browser-stored conversations not updated for 30 days (pinned kept)
 ```
 
+## Name and logo
+
+Give the assistant your own name and logo under **General** (`jsonData.branding`). Empty fields keep *Augur* and the bundled logo.
+
+```yaml
+branding:
+  name: Acme Assistant
+  logoUrl: https://intranet.example.com/brand/assistant.svg   # or /public/..., or data:image/svg+xml;base64,...
+```
+
+The name is used in the chat, in the system prompt ("You are Acme Assistant…"), in Markdown and PDF reports, in saved investigations and in dashboard version messages. The logo is shown in the chat. Each user's browser loads it, so it must be reachable from their machine, and allowed by `img-src` if you enabled Grafana's content security policy.
+
+To set them from environment variables, provision them: Grafana expands `$VAR` and `${VAR}` in provisioning files.
+
+```yaml
+jsonData:
+  branding:
+    name: ${ASSISTANT_NAME}
+    logoUrl: ${ASSISTANT_LOGO_URL}
+```
+
+!!! note "What stays as the plugin's name"
+    Grafana reads `plugin.json` once, before any settings load. The plugin's name and logo in **Administration → Plugins**, the navigation menu entry and its icon, the docked sidebar title, and the panel, Explore, alerting and command palette links (*Ask … about this panel*) use the `name` and `logos` in `augur-app/src/plugin.json`. To change those too, edit `plugin.json` and `src/img/logo.svg` before building.
+
 ## Provisioning everything
 
 ```yaml title="provisioning/plugins/augur.yaml"
@@ -87,6 +111,7 @@ apps:
       investigationFolderUid: incident-reviews
       enableSubAgents: true
       maxTokensPerRun: 1500000
+      branding: { name: Acme Assistant, logoUrl: 'https://intranet.example.com/brand/assistant.svg' }
       rules:
         - { id: prod, scope: all, enabled: true, text: 'Production is the "Mimir prod" datasource.' }
       skills:

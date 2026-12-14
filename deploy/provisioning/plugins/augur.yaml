@@ -7,6 +7,10 @@ apps:
     jsonData:
       investigationFolderUid: ''
       enableSubAgents: true
+      # Assistant name and logo; empty keeps Augur. Grafana expands $VARS here, e.g. name: ${ASSISTANT_NAME}
+      # branding:
+      #   name: Acme Assistant
+      #   logoUrl: https://intranet.example.com/brand/assistant.svg
       rules:
         - id: prod-ds
           scope: all

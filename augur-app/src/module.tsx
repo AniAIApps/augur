@@ -4,6 +4,7 @@ import { locationService } from '@grafana/runtime';
 import { LoadingPlaceholder } from '@grafana/ui';
 import { alertContextText, claudeUrl, exploreContextText, panelContextText } from './extensions';
 import type { SidebarProps } from './components/Sidebar';
+import { STATIC_NAME } from './branding';
 
 const App = lazy(() => import('./components/App/App'));
 const LazySidebar = lazy(() => import('./components/Sidebar'));
@@ -20,7 +21,8 @@ const EP = {
   commandPalette: 'grafana/commandpalette/action',
 };
 
-export const SIDEBAR_TITLE = 'Augur';
+// Grafana registers these before the app settings load, so they use plugin.json's name, not the configurable branding.
+export const SIDEBAR_TITLE = STATIC_NAME;
 
 /** Opens Augur in the docked sidebar when this Grafana has one, otherwise on the app page. */
 function openAugur(helpers: any, props: SidebarProps) {
@@ -36,7 +38,7 @@ function openAugur(helpers: any, props: SidebarProps) {
 }
 
 const Sidebar = (props: SidebarProps) => (
-  <Suspense fallback={<LoadingPlaceholder text="Loading Augur…" />}>
+  <Suspense fallback={<LoadingPlaceholder text={`Loading ${STATIC_NAME}…`} />}>
     <LazySidebar {...props} />
   </Suspense>
 );
@@ -49,15 +51,15 @@ const AppConfig = (props: any) => (
 
 export const plugin = new AppPlugin<{}>()
   .setRootPage(App)
-  .addConfigPage({ title: 'Augur settings', icon: 'cog', body: AppConfig, id: 'settings' })
+  .addConfigPage({ title: `${STATIC_NAME} settings`, icon: 'cog', body: AppConfig, id: 'settings' })
   .addComponent<SidebarProps>({
     targets: [EP.sidebar],
     title: SIDEBAR_TITLE,
-    description: 'Ask Augur about what you are looking at',
+    description: `Ask ${STATIC_NAME} about what you are looking at`,
     component: Sidebar,
   })
   .addLink<PluginExtensionPanelContext>({
-    title: 'Ask Augur about this panel',
+    title: `Ask ${STATIC_NAME} about this panel`,
     description: 'Explain what this panel shows and anything unusual',
     targets: [EP.panelMenu],
     icon: 'comment-alt',
@@ -65,7 +67,7 @@ export const plugin = new AppPlugin<{}>()
       openAugur(helpers, { mode: 'chat', q: 'Explain what this panel shows over its time range and point out anything unusual.', context: panelContextText(helpers.context) }),
   })
   .addLink<PluginExtensionPanelContext>({
-    title: 'Investigate with Augur',
+    title: `Investigate with ${STATIC_NAME}`,
     description: 'Root-cause analysis across metrics, logs and traces starting from this panel',
     targets: [EP.panelMenu],
     icon: 'search',
@@ -77,7 +79,7 @@ export const plugin = new AppPlugin<{}>()
       }),
   })
   .addLink<any>({
-    title: 'Ask Augur',
+    title: `Ask ${STATIC_NAME}`,
     description: 'Explain, fix or improve these queries',
     targets: [EP.explore],
     icon: 'comment-alt',
@@ -85,7 +87,7 @@ export const plugin = new AppPlugin<{}>()
       openAugur(helpers, { mode: 'chat', q: 'Explain these queries and their results, and suggest improvements or next queries.', context: exploreContextText(helpers.context) }),
   })
   .addLink<any>({
-    title: 'Investigate with Augur',
+    title: `Investigate with ${STATIC_NAME}`,
     description: 'Root-cause analysis for this alert',
     targets: [EP.alertRule, EP.alertInstance],
     icon: 'search',
@@ -97,8 +99,8 @@ export const plugin = new AppPlugin<{}>()
       }),
   })
   .addLink({
-    title: 'Ask Augur',
-    description: 'Chat with Augur about your observability data',
+    title: `Ask ${STATIC_NAME}`,
+    description: `Chat with ${STATIC_NAME} about your observability data`,
     targets: [EP.commandPalette],
     icon: 'comment-alt',
     onClick: (_e, helpers) => openAugur(helpers, {}),

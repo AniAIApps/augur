@@ -26,6 +26,7 @@ import type { VerificationResult, VerifyStatus } from '../agent/verify';
 import { Item } from '../session/history';
 import { buildReport, download, printHtml, ReportInput, reportHtml } from '../report';
 import { loadPersonalRules, newId, savePersonalRules } from '../settings';
+import { resolveBranding } from '../branding';
 import { Markdown } from './Markdown';
 import { ToolStep } from './ToolStep';
 import { ProposalCard } from './ProposalCards';
@@ -175,6 +176,7 @@ export function ChatView({ s, variant, autoStart }: ChatViewProps) {
   }, [autoStart, s, session.items.length]);
 
   const skills = useMemo(() => (s.settings.skills ?? []).filter((x) => x.enabled), [s.settings.skills]);
+  const brand = useMemo(() => resolveBranding(s.settings.branding), [s.settings.branding]);
 
   const latestDraft = useMemo(
     () =>
@@ -383,6 +385,10 @@ export function ChatView({ s, variant, autoStart }: ChatViewProps) {
           >
             {session.items.length === 0 && (
               <div className={st.empty}>
+                <div className={st.brand}>
+                  <img className={st.brandLogo} src={brand.logoUrl} alt="" aria-hidden="true" />
+                  <span>{brand.name}</span>
+                </div>
                 <div className={st.emptyTitle}>
                   {mode === 'investigate'
                     ? 'Describe the symptom to investigate'
@@ -448,6 +454,7 @@ export function ChatView({ s, variant, autoStart }: ChatViewProps) {
                 : 'Ask, build a dashboard, draft an alert… / for skills (Enter to send)'
             }
             disabled={!s.dsConfig}
+            assistantName={brand.name}
             skills={skills}
             onSend={sendText}
             onEmptyChange={setComposerEmpty}
@@ -795,6 +802,15 @@ const getStyles = (t: GrafanaTheme2) => ({
     gap: t.spacing(2),
   }),
   emptyTitle: css({ fontSize: t.typography.h4.fontSize }),
+  brand: css({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: t.spacing(1),
+    fontSize: t.typography.h3.fontSize,
+    fontWeight: t.typography.fontWeightMedium,
+  }),
+  brandLogo: css({ height: 32, width: 'auto', maxWidth: 160, objectFit: 'contain' }),
   starters: css({ display: 'flex', flexWrap: 'wrap', gap: t.spacing(1), justifyContent: 'center' }),
   verify: css({
     border: `1px solid ${t.colors.border.medium}`,
@@ -895,6 +911,7 @@ interface ComposerHandle {
 interface ComposerProps {
   rows: number;
   placeholder: string;
+  assistantName: string;
   disabled: boolean;
   skills: Array<{ name: string; description?: string }>;
   onSend: (text: string) => void;
@@ -908,7 +925,7 @@ interface ComposerProps {
  */
 const Composer = React.memo(
   React.forwardRef<ComposerHandle, ComposerProps>(function Composer(
-    { rows, placeholder, disabled, skills, onSend, onEmptyChange },
+    { rows, placeholder, assistantName, disabled, skills, onSend, onEmptyChange },
     ref
   ) {
     const st = useStyles2(getStyles);
@@ -938,7 +955,7 @@ const Composer = React.memo(
           </div>
         )}
         <TextArea
-          aria-label="Message Augur"
+          aria-label={`Message ${assistantName}`}
           rows={rows}
           value={text}
           placeholder={placeholder}
